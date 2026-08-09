@@ -396,6 +396,21 @@ export default function HighSchoolSuggestionBoxWebsite() {
   const [page, setPage] = useState<Page>("home");
   const [petitionViewId, setPetitionViewId] = useState(1);
   const [petitions, setPetitions] = useState<Petition[]>(INITIAL_PETITIONS);
+  async function loadPetitionsFromSupabase() {
+  if (!supabase) return;
+
+  const { data, error } = await supabase
+    .from("petitions")
+    .select("*")
+    .order("created_at", { ascending: false });
+
+  if (error) {
+    console.error("Could not load petitions:", error.message);
+    return;
+  }
+
+  console.log("Loaded petitions from Supabase:", data);
+}
   const [submissions, setSubmissions] = useState<Submission[]>([
     {
       id: 101,
