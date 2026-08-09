@@ -411,6 +411,54 @@ export default function HighSchoolSuggestionBoxWebsite() {
 
   console.log("Loaded petitions from Supabase:", data);
 }
+  useEffect(() => {
+  if (!supabase) return;
+
+  const client = supabase;
+
+  void loadPetitionsFromSupabase();
+
+  const channel = client
+    .channel("suggestion-box-updates")
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "petitions",
+      },
+      () => {
+        void loadPetitionsFromSupabase();
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "petition_signatures",
+      },
+      () => {
+        void loadPetitionsFromSupabase();
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "petition_comments",
+      },
+      () => {
+        void loadPetitionsFromSupabase();
+      }
+    )
+    .subscribe();
+
+  return () => {
+    void client.removeChannel(channel);
+  };
+}, []);
   const [submissions, setSubmissions] = useState<Submission[]>([
     {
       id: 101,
