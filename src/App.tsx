@@ -615,35 +615,64 @@ export default function HighSchoolSuggestionBoxWebsite() {
     }
   }
 
-  function signPetition(id: number) {
-    if (!currentUser) {
-      setPage("login");
-      return;
-    }
-    if (!isStudent) {
-      window.alert("Only student accounts can sign petitions.");
-      return;
-    }
-
-    const targetPetition = petitions.find((petition) => petition.id === id);
-    if (!targetPetition || !isPetitionOpenForSigning(targetPetition, currentTimeMs)) {
-      window.alert("This petition's signing period is closed.");
-      return;
-    }
-
-    setPetitions((prev) =>
-      prev.map((petition) => {
-        if (petition.id !== id || petition.signedBy.includes(currentUser.id)) return petition;
-        const newCount = petition.signatures + 1;
-        return {
-          ...petition,
-          signatures: newCount,
-          signedBy: [...petition.signedBy, currentUser.id],
-          status: newCount >= petition.threshold ? "threshold" : petition.status,
-        };
-      })
-    );
+  async function signPetition(id: number) {
+  if (!currentUser) {
+    setPage("login");
+    return;
   }
+
+  if (!isStudent) {
+    window.alert("Only student accounts can sign petitions.");
+    return;
+  }
+
+  const targetPetition = petitions.find((petition) => petition.id === id);
+
+  if (!targetPetition || !isPetitionOpenForSigning(targetPetition, currentTimeMs)) {
+    window.alert("This petition's signing period is closed.");
+    return;
+  }
+
+  if (targetPetition.signedBy.includes(currentUser.id)) {
+    window.alert("You already signed this petition.");
+    return;
+  }
+
+  const isSampleAccount =
+    currentUser.id.startsWith("student-") || currentUser.id.startsWith("stuco-");
+
+  if (supabase && !isSampleAccount) {
+    const { error } = await supabase.from("petition_signatures").insert({
+      petition_id: id,
+      user_id: currentUser.id,
+    });
+
+    if (error) {
+      if (error.code === "23505") {
+        window.alert("You already signed this petition.");
+      } else {
+        window.alert("Could not save your signature. Please try again.");
+        console.error("Signature error:", error.message);
+      }
+      return;
+    }
+  }
+
+  setPetitions((prev) =>
+    prev.map((petition) => {
+      if (petition.id !== id) return petition;
+
+      const newCount = petition.signatures + 1;
+
+      return {
+        ...petition,
+        signatures: newCount,
+        signedBy: [...petition.signedBy, currentUser.id],
+        status: newCount >= petition.threshold ? "threshold" : petition.status,
+      };
+    })
+  );
+}
 
   function submitForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
