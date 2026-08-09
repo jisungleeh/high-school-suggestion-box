@@ -772,36 +772,56 @@ export default function HighSchoolSuggestionBoxWebsite() {
     window.alert("Your suggestion will remain private to STUCO.");
   }
 
-  function submitComment(event: FormEvent<HTMLFormElement>, petition: Petition) {
-    event.preventDefault();
-    if (!currentUser || !isStudent) {
-      window.alert("Only student accounts can comment on petitions.");
-      return;
-    }
+  async function submitComment(event: FormEvent<HTMLFormElement>, petition: Petition) {
+  event.preventDefault();
 
-    const form = new FormData(event.currentTarget);
-    const body = formValue(form, "comment");
-    if (body.length < 10) {
-      window.alert("Please write at least 10 characters so STUCO can understand your point.");
-      return;
-    }
-
-    const newComment: PetitionComment = {
-      id: Date.now(),
-      petitionId: petition.id,
-      userId: currentUser.id,
-      studentName: currentUser.name,
-      studentEmail: currentUser.email,
-      body: body.slice(0, 500),
-      status: "pending",
-      createdAt: new Date(currentTimeMs).toISOString(),
-      reactions: {},
-    };
-
-    setComments((prev) => [newComment, ...prev]);
-    event.currentTarget.reset();
-    window.alert("Comment submitted for STUCO review before it appears publicly.");
+  if (!currentUser || !isStudent) {
+    window.alert("Only student accounts can comment on petitions.");
+    return;
   }
+
+  const form = new FormData(event.currentTarget);
+  const body = String(form.get("comment") || "").trim();
+
+  if (body.length < 10) {
+    window.alert("Please write at least 10 characters so your comment gives useful feedback.");
+    return;
+  }
+
+  const isSampleAccount =
+    currentUser.id.startsWith("student-") || currentUser.id.startsWith("stuco-");
+
+  if (supabase && !isSampleAccount) {
+    const { error } = await supabase.from("petition_comments").insert({
+      petition_id: petition.id,
+      user_id: currentUser.id,
+      body,
+      status: "pending",
+    });
+
+    if (error) {
+      window.alert("Could not save your comment. Please try again.");
+      console.error("Comment error:", error.message);
+      return;
+    }
+  }
+
+  const newComment: PetitionComment = {
+    id: Date.now(),
+    petitionId: petition.id,
+    userId: currentUser.id,
+    studentName: currentUser.name,
+    studentEmail: currentUser.email,
+    body,
+    status: "pending",
+    createdAt: new Date().toISOString(),
+    reactions: {},
+  };
+
+  setComments((prev) => [newComment, ...prev]);
+  event.currentTarget.reset();
+  window.alert("Comment submitted for STUCO review before it appears publicly.");
+}
 
   function reactToComment(commentId: number, reaction: CommentReaction) {
     if (!currentUser || !isStudent) {
