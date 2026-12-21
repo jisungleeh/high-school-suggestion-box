@@ -11,8 +11,6 @@ import {
   LogOut,
   GraduationCap,
 } from "lucide-react";
-import type { User as SupabaseAuthUser } from "@supabase/supabase-js";
-import { isSupabaseConfigured, supabase } from "./supabaseClient";
 
 const CATEGORIES = [
   "Housing Activities / Events",
@@ -49,12 +47,6 @@ const STATUS_LABELS = {
   administration: "Sent to Administration",
   closed: "Closed",
 } as const;
-
-const SCHOOL_DOMAIN = "@stpaulhanoi.com";
-const STUCO_ADMIN_EMAILS = ((import.meta.env.VITE_STUCO_ADMIN_EMAILS as string | undefined) || "")
-  .split(",")
-  .map((email) => email.trim().toLowerCase())
-  .filter(Boolean);
 
 // Keep these homepage lines unchanged unless explicitly requested.
 const HOMEPAGE_BADGE_TEXT = "Student voice, organized clearly";
@@ -149,8 +141,8 @@ type PetitionComment = {
 const HOMEPAGE_FEATURES: Array<{ icon: LucideIcon; title: string; text: string }> = [
   {
     icon: GraduationCap,
-    title: "School Login",
-    text: `Students and STUCO admins use ${SCHOOL_DOMAIN} accounts.`,
+    title: "Demo Login",
+    text: "Sample accounts are available for students and STUCO admins.",
   },
   {
     icon: ShieldCheck,
@@ -173,21 +165,21 @@ const MOCK_USERS: User[] = [
   {
     id: "student-001",
     name: "Carlos Nguyen",
-    email: "carlos.nguyen@stpaulhanoi.com",
+    email: "carlos.nguyen@example.test",
     role: "student",
     grade: "Grade 11",
   },
   {
     id: "student-002",
     name: "Mina Park",
-    email: "mina.park@stpaulhanoi.com",
+    email: "mina.park@example.test",
     role: "student",
     grade: "Grade 12",
   },
   {
     id: "stuco-001",
     name: "STUCO Admin",
-    email: "stuco.admin@stpaulhanoi.com",
+    email: "stuco.admin@example.test",
     role: "stuco_admin",
     grade: "Student Council",
   },
@@ -232,32 +224,6 @@ const INITIAL_PETITIONS: Petition[] = [
 
 function classNames(...items: Array<string | false | null | undefined>) {
   return items.filter(Boolean).join(" ");
-}
-
-function isSchoolEmail(email: string) {
-  return email.toLowerCase().endsWith(SCHOOL_DOMAIN);
-}
-
-function displayNameFromEmail(email: string) {
-  return email
-    .split("@")[0]
-    .split(/[._-]+/)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-function userFromSupabase(authUser: SupabaseAuthUser): User | null {
-  const email = authUser.email?.toLowerCase();
-  if (!email || !isSchoolEmail(email)) return null;
-
-  return {
-    id: authUser.id,
-    name: String(authUser.user_metadata?.full_name || authUser.user_metadata?.name || displayNameFromEmail(email)),
-    email,
-    role: STUCO_ADMIN_EMAILS.includes(email) ? "stuco_admin" : "student",
-    grade: "Student",
-  };
 }
 
 function daysAgo(days: number) {
@@ -391,80 +357,16 @@ function PersonIcon({ className = "", size = 24 }: { className?: string; size?: 
 }
 
 export default function HighSchoolSuggestionBoxWebsite() {
-  const [currentUser, setCurrentUser] = useState<User | null>(isSupabaseConfigured ? null : MOCK_USERS[0]);
-  const [authError, setAuthError] = useState("");
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [page, setPage] = useState<Page>("home");
   const [petitionViewId, setPetitionViewId] = useState(1);
   const [petitions, setPetitions] = useState<Petition[]>(INITIAL_PETITIONS);
-  async function loadPetitionsFromSupabase() {
-  if (!supabase) return;
-
-  const { data, error } = await supabase
-    .from("petitions")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    console.error("Could not load petitions:", error.message);
-    return;
-  }
-
-  console.log("Loaded petitions from Supabase:", data);
-}
-  useEffect(() => {
-  if (!supabase) return;
-
-  const client = supabase;
-
-  void loadPetitionsFromSupabase();
-
-  const channel = client
-    .channel("suggestion-box-updates")
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "petitions",
-      },
-      () => {
-        void loadPetitionsFromSupabase();
-      }
-    )
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "petition_signatures",
-      },
-      () => {
-        void loadPetitionsFromSupabase();
-      }
-    )
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "petition_comments",
-      },
-      () => {
-        void loadPetitionsFromSupabase();
-      }
-    )
-    .subscribe();
-
-  return () => {
-    void client.removeChannel(channel);
-  };
-}, []);
   const [submissions, setSubmissions] = useState<Submission[]>([
     {
       id: 101,
       userId: "student-001",
       studentName: "Carlos Nguyen",
-      studentEmail: "carlos.nguyen@stpaulhanoi.com",
+      studentEmail: "carlos.nguyen@example.test",
       submitterName: "Carlos Nguyen",
       gradeLevel: "Grade 11",
       acknowledged: true,
@@ -481,7 +383,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
       id: 102,
       userId: "student-002",
       studentName: "Mina Park",
-      studentEmail: "mina.park@stpaulhanoi.com",
+      studentEmail: "mina.park@example.test",
       submitterName: "Mina Park",
       gradeLevel: "Grade 12",
       acknowledged: true,
@@ -501,7 +403,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
       petitionId: 1,
       userId: "student-002",
       studentName: "Mina Park",
-      studentEmail: "mina.park@stpaulhanoi.com",
+      studentEmail: "mina.park@example.test",
       body: "This would make the outdoor tables easier to use during lunch, especially on very sunny days.",
       status: "approved",
       createdAt: daysAgo(1),
@@ -520,49 +422,6 @@ export default function HighSchoolSuggestionBoxWebsite() {
   const isStudent = currentUser?.role === "student";
   const currentTimeMs = useMemo(() => (mockCurrentDate ? new Date(`${mockCurrentDate}T12:00:00`).getTime() : Date.now()), [mockCurrentDate]);
   const developerDateValue = mockCurrentDate || new Date(currentTimeMs).toISOString().slice(0, 10);
-
-  useEffect(() => {
-    if (!supabase) return undefined;
-    const authClient = supabase.auth;
-
-    let isMounted = true;
-
-    const applyAuthUser = async (authUser: SupabaseAuthUser | null) => {
-      if (!authUser) {
-        if (isMounted) setCurrentUser(null);
-        return;
-      }
-
-      const nextUser = userFromSupabase(authUser);
-      if (!nextUser) {
-        await authClient.signOut();
-        if (isMounted) {
-          setCurrentUser(null);
-          setAuthError(`Only ${SCHOOL_DOMAIN} Google accounts can use Suggestion Box.`);
-          setPage("login");
-        }
-        return;
-      }
-
-      if (isMounted) {
-        setAuthError("");
-        setCurrentUser(nextUser);
-      }
-    };
-
-    authClient.getSession().then(({ data }) => {
-      void applyAuthUser(data.session?.user ?? null);
-    });
-
-    const { data: listener } = authClient.onAuthStateChange((_event, session) => {
-      void applyAuthUser(session?.user ?? null);
-    });
-
-    return () => {
-      isMounted = false;
-      listener.subscription.unsubscribe();
-    };
-  }, []);
 
   useEffect(() => {
     const closeExpiredPetitions = () => {
@@ -642,28 +501,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
     );
   }
 
-  async function signInWithGoogle() {
-    if (!supabase) {
-      window.alert("Supabase is not configured yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local.");
-      return;
-    }
-
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: window.location.origin,
-        queryParams: {
-          hd: SCHOOL_DOMAIN.replace("@", ""),
-        },
-      },
-    });
-
-    if (error) {
-      setAuthError(error.message);
-    }
-  }
-
-  async function signPetition(id: number) {
+  function signPetition(id: number) {
   if (!currentUser) {
     setPage("login");
     return;
@@ -684,26 +522,6 @@ export default function HighSchoolSuggestionBoxWebsite() {
   if (targetPetition.signedBy.includes(currentUser.id)) {
     window.alert("You already signed this petition.");
     return;
-  }
-
-  const isSampleAccount =
-    currentUser.id.startsWith("student-") || currentUser.id.startsWith("stuco-");
-
-  if (supabase && !isSampleAccount) {
-    const { error } = await supabase.from("petition_signatures").insert({
-      petition_id: id,
-      user_id: currentUser.id,
-    });
-
-    if (error) {
-      if (error.code === "23505") {
-        window.alert("You already signed this petition.");
-      } else {
-        window.alert("Could not save your signature. Please try again.");
-        console.error("Signature error:", error.message);
-      }
-      return;
-    }
   }
 
   setPetitions((prev) =>
@@ -820,7 +638,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
     window.alert("Your suggestion will remain private to STUCO.");
   }
 
-  async function submitComment(event: FormEvent<HTMLFormElement>, petition: Petition) {
+  function submitComment(event: FormEvent<HTMLFormElement>, petition: Petition) {
   event.preventDefault();
 
   if (!currentUser || !isStudent) {
@@ -834,24 +652,6 @@ export default function HighSchoolSuggestionBoxWebsite() {
   if (body.length < 10) {
     window.alert("Please write at least 10 characters so your comment gives useful feedback.");
     return;
-  }
-
-  const isSampleAccount =
-    currentUser.id.startsWith("student-") || currentUser.id.startsWith("stuco-");
-
-  if (supabase && !isSampleAccount) {
-    const { error } = await supabase.from("petition_comments").insert({
-      petition_id: petition.id,
-      user_id: currentUser.id,
-      body,
-      status: "pending",
-    });
-
-    if (error) {
-      window.alert("Could not save your comment. Please try again.");
-      console.error("Comment error:", error.message);
-      return;
-    }
   }
 
   const newComment: PetitionComment = {
@@ -898,10 +698,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
     setComments((prev) => prev.map((comment) => (comment.id === commentId ? { ...comment, status } : comment)));
   }
 
-  async function logout() {
-    if (supabase) {
-      await supabase.auth.signOut();
-    }
+  function logout() {
     setCurrentUser(null);
     setPage("home");
   }
@@ -914,7 +711,6 @@ export default function HighSchoolSuggestionBoxWebsite() {
   const editingSubmission = submissions.find((submission) => submission.id === editingSubmissionId && submission.userId === currentUser?.id && submission.status === "revision");
   const viewedAdminSubmission = submissions.find((submission) => submission.id === adminSubmissionViewId);
   const viewedStudentSubmission = submissions.find((submission) => submission.id === studentSubmissionViewId && submission.userId === currentUser?.id);
-  const loginUsers = MOCK_USERS;
 
   useEffect(() => {
     const selectors = [
@@ -1005,7 +801,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
               </div>
             ) : (
               <button onClick={() => setPage("login")} className="rounded-2xl bg-slate-950 px-4 py-2 text-sm font-black text-white">
-                School Login
+                Demo Login
               </button>
             )}
           </div>
@@ -1031,7 +827,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
                     </button>
                     {!currentUser && (
                       <button onClick={() => setPage("login")} className="rounded-2xl border border-white/20 bg-white/10 px-5 py-3 text-sm font-black text-white">
-                        Sign in with {SCHOOL_DOMAIN} Account
+                        Choose a Sample Account
                       </button>
                     )}
                   </div>
@@ -1065,47 +861,25 @@ export default function HighSchoolSuggestionBoxWebsite() {
                 <Lock size={20} />
               </div>
               <div>
-                <h1 className="text-3xl font-black">School Account Login</h1>
-                <p className="mt-1 text-sm text-slate-600">{isSupabaseConfigured ? `Sign in with your ${SCHOOL_DOMAIN} Google account.` : `Prototype login. Configure Supabase to enable real Google login for ${SCHOOL_DOMAIN} accounts.`}</p>
+                <h1 className="text-3xl font-black">Demo Login</h1>
+                <p className="mt-1 text-sm text-slate-600">Choose a sample account to try Suggestion Box.</p>
               </div>
             </div>
-
-            {authError && <div className="mt-6 rounded-2xl bg-rose-50 p-4 text-sm font-semibold leading-6 text-rose-700">{authError}</div>}
-
-            {isSupabaseConfigured ? (
-              <div className="mt-6 grid gap-3">
-                <button
-                  onClick={signInWithGoogle}
-                  className="flex items-center justify-between gap-4 rounded-3xl border border-slate-200 bg-white px-6 py-5 text-left shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <div>
-                    <div className="text-base font-black leading-tight">Continue with Google</div>
-                    <div className="mt-2 text-sm font-semibold leading-tight text-slate-500">Use a real {SCHOOL_DOMAIN} account. STUCO admin access is based on the admin email list.</div>
-                  </div>
-                  <ArrowRight className="shrink-0 text-slate-500" />
-                </button>
-              </div>
-            ) : null}
 
             <div className="mt-6 rounded-3xl border border-slate-200 bg-slate-50 p-4">
               <div className="flex flex-col justify-between gap-2 md:flex-row md:items-end">
                 <div>
                   <h2 className="font-black">Use a Sample Account</h2>
-                  <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">For assignment review, choose one of these demo users without using Google login.</p>
+                  <p className="mt-1 text-sm font-semibold leading-6 text-slate-500">All changes are local to this demo session.</p>
                 </div>
                 <Badge tone="amber">Demo Mode</Badge>
               </div>
 
               <div className="mt-4 grid gap-3">
-                {loginUsers.map((user) => (
+                {MOCK_USERS.map((user) => (
                   <button
                     key={user.id}
                     onClick={() => {
-                      if (!isSchoolEmail(user.email)) {
-                        window.alert(`Only ${SCHOOL_DOMAIN} accounts can log in.`);
-                        return;
-                      }
-                      setAuthError("");
                       setCurrentUser(user);
                       setPage("home");
                     }}
@@ -1192,7 +966,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
               <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
                 <div>
                   <h1 className="text-3xl font-black">Public Petitions</h1>
-                  <p className="mt-2 text-sm text-slate-600">Approved petitions appear here. Students can sign each petition once using their school account.</p>
+                  <p className="mt-2 text-sm text-slate-600">Approved petitions appear here. Each student account can sign a petition once.</p>
                 </div>
                 {isStudent && (
                   <button onClick={() => navigate("submit")} className="rounded-2xl bg-slate-950 px-5 py-3 text-sm font-black text-white">
@@ -1248,7 +1022,7 @@ export default function HighSchoolSuggestionBoxWebsite() {
                       : "bg-slate-950"
                   )}
                 >
-                  {!isPetitionOpenForSigning(viewedPetition, currentTimeMs) && !hasSignedViewedPetition ? "Petition Signing Closed" : hasSignedViewedPetition ? `Already Signed with Your ${SCHOOL_DOMAIN} Account` : `Sign Petition with ${SCHOOL_DOMAIN} Account`}
+                  {!isPetitionOpenForSigning(viewedPetition, currentTimeMs) && !hasSignedViewedPetition ? "Petition Signing Closed" : hasSignedViewedPetition ? "Already Signed" : "Sign Petition"}
                 </button>
               ) : (
                 <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-sm font-semibold text-slate-600">Admin accounts can review petitions but cannot sign as students.</div>
@@ -1583,10 +1357,10 @@ function ProtectedPage({ currentUser, requiredRole, onLogin, children }: { curre
     return (
       <section className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
         <Lock className="mx-auto" size={32} />
-        <h1 className="mt-4 text-2xl font-black">School Login Required</h1>
-        <p className="mt-2 text-sm leading-6 text-slate-600">Please sign in with your {SCHOOL_DOMAIN} account before using this page.</p>
+        <h1 className="mt-4 text-2xl font-black">Demo Login Required</h1>
+        <p className="mt-2 text-sm leading-6 text-slate-600">Choose a sample account to use this page.</p>
         <button onClick={onLogin} className="mt-6 rounded-2xl bg-slate-950 px-5 py-3 text-sm font-black text-white">
-          Sign in with {SCHOOL_DOMAIN} Account
+          Choose a Sample Account
         </button>
       </section>
     );
